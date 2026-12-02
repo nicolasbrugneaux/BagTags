@@ -18,7 +18,8 @@ When [Questie](https://github.com/Questie/Questie) is installed, BagTags uses it
 |---|---|
 | Quest in your log | Needed by a quest you're on right now |
 | Starts a quest | Use it to pick up a quest you haven't done |
-| Needed later | Needed by a quest, or a later step of a quest chain, you haven't reached yet |
+| Needed later | Needed by a quest, or a later step of a quest chain, you haven't reached yet (red bag) |
+| Repeatable turn-in | Only needed by repeatable quests (e.g. cloth donations): the quest bag is tinted blue |
 | Unused quest item | Quest item no open quest needs: usually safe to destroy |
 | Sellable on the AH | Coin badge on tradeable items that quests use (other players need them) |
 | Equipment set | Item is in an equipment set; shows that set's own icon |

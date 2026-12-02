@@ -13,10 +13,15 @@ _G.BagTags = BagTags
 
 -- `questie` = texture from Questie's Icons folder, used when Questie is loaded; `texture` is the fallback.
 local QUESTIE_ICONS = "Interface\\AddOns\\Questie\\Icons\\"
+local WHITE = { 1, 1, 1 }
+-- `desaturate` + `color` tints an icon (questLater: Questie's gold loot bag, tinted red).
+-- Items only needed by repeatable quests (turn-ins) get their quest icon tinted blue instead,
+-- like Questie's blue repeatable-quest marks.
+local REPEATABLE_COLOR = { 0.35, 0.65, 1 }
 local CATEGORIES = {
   { key = "questActive", label = "Needed by a quest in your log",     quest = true, questie = "loot.blp",      texture = "Interface\\Icons\\INV_Misc_Bag_07", crop = true },
   { key = "questStart",  label = "Starts a quest",                    quest = true, questie = "available.blp", texture = "Interface\\Icons\\INV_Misc_Note_06", crop = true },
-  { key = "questLater",  label = "Needed by a quest not started yet", quest = true, questie = "loot.blp",      texture = "Interface\\Icons\\INV_Misc_Bag_07", crop = true, desaturate = true },
+  { key = "questLater",  label = "Needed by a quest not started yet", quest = true, questie = "loot.blp",      texture = "Interface\\Icons\\INV_Misc_Bag_07", crop = true, desaturate = true, color = { 1, 0.4, 0.35 } },
   { key = "questItem",   label = "Quest item (no known open quest)",  quest = true, texture = "Interface\\Icons\\INV_Misc_Note_01", crop = true, desaturate = true, alpha = 0.6 },
   { key = "questSellable", label = "Coin: quest-used item you can sell on the Auction House", badge = true, texture = "Interface\\MoneyFrame\\UI-GoldIcon" },
   { key = "equipSet",    label = "Part of an equipment set",       texture = "Interface\\Icons\\INV_Sword_04", crop = true },
@@ -392,6 +397,16 @@ local function QuestInfoForItem(itemID)
   return result
 end
 
+-- Repeatable (QuestieDB specialFlags bit 1), or daily/weekly/monthly (questFlags)
+local REPEAT_QUEST_FLAGS = 4096 + 32768 + 65536
+local function IsRepeatableQuest(questID)
+  local lib = QDB()
+  if not lib then return false end
+  local special = lib.Quest.Get(questID, "specialFlags") or 0
+  local flags = lib.Quest.Get(questID, "questFlags") or 0
+  return bit.band(special, 1) ~= 0 or bit.band(flags, REPEAT_QUEST_FLAGS) ~= 0
+end
+
 --------------------------------------------------------------------------------
 -- Slot classification
 --------------------------------------------------------------------------------
@@ -419,6 +434,16 @@ local function Classify(bag, slot)
   if not tags.questActive and #q.later > 0 then tags.questLater = true; why.questLater = q.later end
   if not (tags.questActive or tags.questStart or tags.questLater) and (classID == ITEM_CLASS_QUEST or isQuestItem) then
     tags.questItem = true
+  end
+  -- Repeatable turn-ins (e.g. cloth donations): only when every quest that needs it repeats,
+  -- so a one-off quest need keeps its normal colour. Not a category: it tints the quest icon.
+  local needs = why.questActive or why.questLater
+  if needs and #needs > 0 then
+    local allRepeatable = true
+    for _, questID in ipairs(needs) do
+      if not IsRepeatableQuest(questID) then allRepeatable = false; break end
+    end
+    tags.repeatable = allRepeatable or nil
   end
   -- Quest-related but tradeable on the Auction House (e.g. Goretusk Liver): coin badge on the
   -- quest icon. Tradeable = not bound to you, and not bind-on-pickup (1) or quest-bound (4).
@@ -519,7 +544,13 @@ local function Render(button, tags, ignorePause)
       local value = tags[cat.key]
       t:SetTexture((type(value) == "number" or type(value) == "string") and value or cat.texture)
       if cat.crop then t:SetTexCoord(0.08, 0.92, 0.08, 0.92) else t:SetTexCoord(0, 1, 0, 1) end
-      t:SetDesaturated(cat.desaturate and true or false)
+      if tags.repeatable and (cat.key == "questActive" or cat.key == "questLater") then
+        t:SetDesaturated(true)
+        t:SetVertexColor(unpack(REPEATABLE_COLOR))
+      else
+        t:SetDesaturated(cat.desaturate and true or false)
+        t:SetVertexColor(unpack(cat.color or WHITE))
+      end
       t:SetAlpha(cat.alpha or 1)
       t:Show()
       t.bg:ClearAllPoints()
@@ -540,6 +571,7 @@ local function Render(button, tags, ignorePause)
     t:SetTexture(badgeCat.texture)
     t:SetTexCoord(0, 1, 0, 1)
     t:SetDesaturated(false)
+    t:SetVertexColor(1, 1, 1)
     t:SetAlpha(1)
     t:Show()
     t.bg:Hide()
@@ -758,6 +790,7 @@ local function ApplyIconLook(tex, cat)
   tex:SetTexture(texture)
   if cat.crop then tex:SetTexCoord(0.08, 0.92, 0.08, 0.92) else tex:SetTexCoord(0, 1, 0, 1) end
   tex:SetDesaturated(cat.desaturate and true or false)
+  tex:SetVertexColor(unpack(cat.color or WHITE))
   tex:SetAlpha(cat.alpha or 1)
 end
 
@@ -965,13 +998,14 @@ local function CreateOptionsPanel()
     { "Interface\\Icons\\INV_Misc_Pelt_Wolf_01",       "Quest in your log, also sellable on the AH", { questActive = true, questSellable = true } },
     { "Interface\\Icons\\INV_Misc_Note_01",            "Starts a quest",                             { questStart = true } },
     { "Interface\\Icons\\INV_Misc_Bag_07",             "Needed by a later quest",                    { questLater = true } },
+    { "Interface\\Icons\\INV_Fabric_Wool_01",          "Repeatable turn-in, also sellable on the AH", { questActive = true, repeatable = true, questSellable = true } },
     { "Interface\\Icons\\INV_Sword_04",                "In an equipment set, Bind on Equip",         { equipSet = true, boe = true } },
     { "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01", "Junk (greyed out)",                          { junk = true } },
   }
   local previews = {}
   for i, s in ipairs(samples) do
     local slot = CreatePreviewSlot(panel, s[1], s[2])
-    slot:SetPoint("TOPLEFT", panel, "TOPLEFT", COLUMN_LEFT + 8, leftY - 34 - (i - 1) * 44)
+    slot:SetPoint("TOPLEFT", panel, "TOPLEFT", COLUMN_LEFT + 8, leftY - 34 - (i - 1) * 40)
     slot.sampleTags = s[3]
     previews[i] = slot
   end
@@ -1091,11 +1125,13 @@ local function TagLines(tags, why)
       if cat.key == "questActive" then
         text = "Needed for: " .. (#(why.questActive or {}) > 0 and QuestList(why.questActive, 4) or "a quest in your log")
         if why.chain then text = text .. " |cffaaaaaa(step of its quest chain)|r" end
+        if tags.repeatable then text = text .. " |cff59a6ff(repeatable)|r" end
       elseif cat.key == "questStart" then
         text = "Starts: " .. (why.questStart and QuestLabel(why.questStart) or "a quest")
       elseif cat.key == "questLater" then
         text = "Needed later for: " .. QuestList(why.questLater, 3)
         if why.chain then text = text .. " |cffaaaaaa(later step of its quest chain)|r" end
+        if tags.repeatable then text = text .. " |cff59a6ff(repeatable)|r" end
       elseif cat.key == "questItem" then
         text = "|cffaaaaaaQuest item: no open quest uses it|r"
       elseif cat.key == "questSellable" then

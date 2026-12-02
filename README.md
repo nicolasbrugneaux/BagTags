@@ -4,11 +4,6 @@ A World of Warcraft addon (built for WoW Forever) that puts small icons in the c
 
 <p align="center">
   <a href="https://www.curseforge.com/wow/addons/bag-tags"><img src="https://img.shields.io/badge/Download%20on-CurseForge-F16436?style=for-the-badge&logo=curseforge&logoColor=white" alt="Download on CurseForge" height="40"></a>
-  <br>
-  <a href="https://www.curseforge.com/wow/addons/bag-tags"><img src="https://img.shields.io/curseforge/dt/1846298?logo=curseforge&label=downloads&color=F16436" alt="CurseForge downloads"></a>
-  <a href="https://github.com/nicolasbrugneaux/BagTags/releases/latest"><img src="https://img.shields.io/github/v/release/nicolasbrugneaux/BagTags?label=latest&logo=github" alt="Latest release"></a>
-  <img src="https://img.shields.io/badge/WoW-Forever-8a6d3b" alt="WoW Forever">
-  <img src="https://img.shields.io/github/license/nicolasbrugneaux/BagTags" alt="MIT License">
 </p>
 
 Listed on CurseForge as **Bag Tags**. You can also grab the zip from [GitHub Releases](https://github.com/nicolasbrugneaux/BagTags/releases/latest).

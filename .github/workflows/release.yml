@@ -9,6 +9,8 @@ on:
   push:
     tags:
       - "v*"
+  # Manual "dry run" from the Actions tab: builds the zip but uploads nothing
+  workflow_dispatch:
 
 jobs:
   release:
@@ -20,9 +22,12 @@ jobs:
       GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - name: Check out the repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           fetch-depth: 0 # the packager builds the changelog from git history
 
       - name: Package and release
         uses: BigWigsMods/packager@v2
+        with:
+          # -d = skip uploads (dry run) when started by hand
+          args: ${{ github.event_name == 'workflow_dispatch' && '-d' || '' }}

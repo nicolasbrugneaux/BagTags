@@ -16,6 +16,7 @@ externals:
     tag: latest
 
 ignore:
+  - Libs/LibStub/tests
   - Media/logo.png
   - README.md
   - .gitignore

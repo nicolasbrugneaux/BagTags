@@ -14,15 +14,18 @@ _G.BagTags = BagTags
 -- `questie` = texture from Questie's Icons folder, used when Questie is loaded; `texture` is the fallback.
 local QUESTIE_ICONS = "Interface\\AddOns\\Questie\\Icons\\"
 local WHITE = { 1, 1, 1 }
--- `desaturate` + `color` tints an icon (questLater: Questie's gold loot bag, tinted red).
+-- `desaturate` + `color` tints an icon (questLater/questLaterHigh: Questie's gold loot bag,
+-- tinted green / red). `modifier` categories are not drawn: they change other icons.
 -- Items only needed by repeatable quests (turn-ins) get their quest icon tinted blue instead,
 -- like Questie's blue repeatable-quest marks.
 local REPEATABLE_COLOR = { 0.35, 0.65, 1 }
 local CATEGORIES = {
   { key = "questActive", label = "Needed by a quest in your log",     quest = true, questie = "loot.blp",      texture = "Interface\\Icons\\INV_Misc_Bag_07", crop = true },
   { key = "questStart",  label = "Starts a quest",                    quest = true, questie = "available.blp", texture = "Interface\\Icons\\INV_Misc_Note_06", crop = true },
-  { key = "questLater",  label = "Needed by a quest not started yet", quest = true, questie = "loot.blp",      texture = "Interface\\Icons\\INV_Misc_Bag_07", crop = true, desaturate = true, color = { 1, 0.4, 0.35 } },
+  { key = "questLater",  label = "Needed later: a quest you can do now", quest = true, questie = "loot.blp", texture = "Interface\\Icons\\INV_Misc_Bag_07", crop = true, desaturate = true, color = { 0.45, 1, 0.4 } },
+  { key = "questLaterHigh", label = "Needed later: quest level too high for now", quest = true, questie = "loot.blp", texture = "Interface\\Icons\\INV_Misc_Bag_07", crop = true, desaturate = true, color = { 1, 0.4, 0.35 } },
   { key = "questItem",   label = "Quest item (no known open quest)",  quest = true, texture = "Interface\\Icons\\INV_Misc_Note_01", crop = true, desaturate = true, alpha = 0.6 },
+  { key = "repeatable",  label = "Repeatable turn-in: quest icon tinted blue", modifier = true, questie = "loot.blp", texture = "Interface\\Icons\\INV_Misc_Bag_07", crop = true, desaturate = true, color = REPEATABLE_COLOR },
   { key = "questSellable", label = "Coin: quest-used item you can sell on the Auction House", badge = true, texture = "Interface\\MoneyFrame\\UI-GoldIcon" },
   { key = "equipSet",    label = "Part of an equipment set",       texture = "Interface\\Icons\\INV_Sword_04", crop = true },
   { key = "boe",         label = "Bind on Equip (not bound yet)",  texture = "Interface\\GroupFrame\\UI-Group-MasterLooter" },
@@ -33,7 +36,7 @@ local CATEGORY_BY_KEY = {}
 local NUM_ICON_CATEGORIES = 0 -- categories drawn as their own icon (badges excluded)
 for _, c in ipairs(CATEGORIES) do
   CATEGORY_BY_KEY[c.key] = c
-  if not (c.badge or c.grayout) then NUM_ICON_CATEGORIES = NUM_ICON_CATEGORIES + 1 end
+  if not (c.badge or c.grayout or c.modifier) then NUM_ICON_CATEGORIES = NUM_ICON_CATEGORIES + 1 end
 end
 
 local DEFAULTS = { size = 13, maxIcons = 3, tooltip = true, disabled = {}, minimap = {} }
@@ -431,13 +434,30 @@ local function Classify(bag, slot)
     tags.questStart = true
     why.questStart = q.starts or startsQuestID
   end
-  if not tags.questActive and #q.later > 0 then tags.questLater = true; why.questLater = q.later end
-  if not (tags.questActive or tags.questStart or tags.questLater) and (classID == ITEM_CLASS_QUEST or isQuestItem) then
+  if not tags.questActive and #q.later > 0 then
+    -- Split by level: quests you could pick up (or continue) now vs. ones you're too low for.
+    -- Only one of the two tags is shown; "can do now" wins.
+    local lib, level = QDB(), UnitLevel("player") or 0
+    local now, high = {}, {}
+    for _, questID in ipairs(q.later) do
+      local req = lib and lib.Quest.Get(questID, "requiredLevel") or 0
+      table.insert(req > level and high or now, questID)
+    end
+    if #now > 0 then
+      tags.questLater = true
+      why.questLater = now
+    else
+      tags.questLaterHigh = true
+    end
+    if #high > 0 then why.questLaterHigh = high end
+  end
+  if not (tags.questActive or tags.questStart or tags.questLater or tags.questLaterHigh)
+    and (classID == ITEM_CLASS_QUEST or isQuestItem) then
     tags.questItem = true
   end
   -- Repeatable turn-ins (e.g. cloth donations): only when every quest that needs it repeats,
-  -- so a one-off quest need keeps its normal colour. Not a category: it tints the quest icon.
-  local needs = why.questActive or why.questLater
+  -- so a one-off quest need keeps its normal colour. Not drawn itself: it tints the quest icon.
+  local needs = why.questActive or why.questLater or why.questLaterHigh
   if needs and #needs > 0 then
     local allRepeatable = true
     for _, questID in ipairs(needs) do
@@ -449,7 +469,7 @@ local function Classify(bag, slot)
   -- quest icon. Tradeable = not bound to you, and not bind-on-pickup (1) or quest-bound (4).
   -- Also covers items only used by quests you've already done (or another faction's): other
   -- players still need them, so they're worth listing.
-  local questRelated = tags.questActive or tags.questStart or tags.questLater or tags.questItem
+  local questRelated = tags.questActive or tags.questStart or tags.questLater or tags.questLaterHigh or tags.questItem
     or (anyQuestItems and anyQuestItems[itemID])
   if questRelated then
     -- bindType 0 = never binds, so it's tradeable even when the bound flag isn't reported
@@ -535,7 +555,7 @@ local function Render(button, tags, ignorePause)
   local n = 0
   local questIcon
   for _, cat in ipairs(CATEGORIES) do
-    if not (cat.badge or cat.grayout) and tags[cat.key] and not db.disabled[cat.key] and n < db.maxIcons then
+    if not (cat.badge or cat.grayout or cat.modifier) and tags[cat.key] and not db.disabled[cat.key] and n < db.maxIcons then
       n = n + 1
       local t = GetIcon(o, n)
       t:ClearAllPoints()
@@ -544,7 +564,8 @@ local function Render(button, tags, ignorePause)
       local value = tags[cat.key]
       t:SetTexture((type(value) == "number" or type(value) == "string") and value or cat.texture)
       if cat.crop then t:SetTexCoord(0.08, 0.92, 0.08, 0.92) else t:SetTexCoord(0, 1, 0, 1) end
-      if tags.repeatable and (cat.key == "questActive" or cat.key == "questLater") then
+      if tags.repeatable and not db.disabled.repeatable
+        and (cat.key == "questActive" or cat.key == "questLater" or cat.key == "questLaterHigh") then
         t:SetDesaturated(true)
         t:SetVertexColor(unpack(REPEATABLE_COLOR))
       else
@@ -736,6 +757,19 @@ end
 
 local function Print(msg) DEFAULT_CHAT_FRAME:AddMessage("|cff33ff99BagTags|r: " .. msg) end
 
+-- Inline |T markup for a category icon, cropped and/or tinted like in the bags
+-- (markup can't desaturate, so tints on gold icons come out a little warmer)
+local function IconMarkup(texture, cat, color)
+  color = color or cat.color
+  if not (cat.crop or color) then return ("|T%s:14:14|t"):format(texture) end
+  local lo, hi = cat.crop and 5 or 0, cat.crop and 59 or 64
+  local s = ("|T%s:14:14:0:0:64:64:%d:%d:%d:%d"):format(texture, lo, hi, lo, hi)
+  if color then
+    s = s .. (":%d:%d:%d"):format(math.floor(color[1] * 255), math.floor(color[2] * 255), math.floor(color[3] * 255))
+  end
+  return s .. "|t"
+end
+
 local function IconString(cat)
   local texture = cat.texture
   if cat.key == "equipSet" then
@@ -743,10 +777,7 @@ local function IconString(cat)
       if icon ~= true then texture = icon; break end
     end
   end
-  if cat.crop then
-    return ("|T%s:14:14:0:0:64:64:5:59:5:59|t"):format(texture)
-  end
-  return ("|T%s:14:14|t"):format(texture)
+  return IconMarkup(texture, cat)
 end
 
 -- Swap in Questie's icons when Questie is loaded (they match its map/tracker icons).
@@ -838,8 +869,10 @@ end
 local OPTION_TEXT = {
   questActive   = { "Quest in your log",  "Needed by a quest you're on right now" },
   questStart    = { "Starts a quest",     "Use it to pick up a quest you haven't done" },
-  questLater    = { "Needed later",       "For a quest or chain step you haven't reached" },
+  questLater    = { "Needed later",       "A quest or chain step you can do now (green)" },
+  questLaterHigh = { "Needed later, level too high", "Only for quests above your level (red)" },
   questItem     = { "Unused quest item",  "No open quest needs it: usually safe to destroy" },
+  repeatable    = { "Repeatable turn-ins", "Quest icon turns blue if only repeatable quests need it" },
   questSellable = { "Sellable on the AH", "Coin on tradeable items that quests use" },
   equipSet      = { "Equipment set",      "Shows the set's own icon" },
   boe           = { "Bind on Equip",      "Not bound yet, so it can still be traded" },
@@ -940,25 +973,26 @@ local function CreateOptionsPanel()
     panel.RefreshPreview()
     RequestRefresh()
   end
-  local function AddCategoryRows(keys, x, y)
+  local function AddCategoryRows(keys, x, y, step)
     for _, key in ipairs(keys) do
       local cat = CATEGORY_BY_KEY[key]
       local text = OPTION_TEXT[key]
       local cb = CreateCheckRow(panel, x, y, text[1], text[2], OnCategoryClick)
       cb.cat = cat
       checks[#checks + 1] = cb
-      y = y - 38
+      y = y - (step or 38)
     end
     return y
   end
 
   -- Left column: quest tags, then preview -----------------------------------
   CreateSectionHeader(panel, "Quest tags", COLUMN_LEFT, -76)
-  local leftY = AddCategoryRows({ "questActive", "questStart", "questLater", "questItem", "questSellable" }, COLUMN_LEFT, -98)
+  local leftY = AddCategoryRows({ "questActive", "questStart", "questLater", "questLaterHigh", "questItem", "repeatable" },
+    COLUMN_LEFT, -98, 35)
 
   -- Right column: item tags, display, tooltip --------------------------------
   CreateSectionHeader(panel, "Item tags", COLUMN_RIGHT, -76)
-  local rightY = AddCategoryRows({ "equipSet", "boe", "junk" }, COLUMN_RIGHT, -98)
+  local rightY = AddCategoryRows({ "questSellable", "equipSet", "boe", "junk" }, COLUMN_RIGHT, -98, 35)
 
   CreateSectionHeader(panel, "Display", COLUMN_RIGHT, rightY - 10)
   local sizeSlider = CreateSlider(panel, "Icon size", 8, 24,
@@ -995,12 +1029,11 @@ local function CreateOptionsPanel()
   -- Preview -------------------------------------------------------------------
   CreateSectionHeader(panel, "Preview", COLUMN_LEFT, leftY - 10)
   local samples = {
-    { "Interface\\Icons\\INV_Misc_Pelt_Wolf_01",       "Quest in your log, also sellable on the AH", { questActive = true, questSellable = true } },
-    { "Interface\\Icons\\INV_Misc_Note_01",            "Starts a quest",                             { questStart = true } },
-    { "Interface\\Icons\\INV_Misc_Bag_07",             "Needed by a later quest",                    { questLater = true } },
+    { "Interface\\Icons\\INV_Misc_Pelt_Wolf_01",       "Quest in your log, also sellable on the AH",  { questActive = true, questSellable = true } },
+    { "Interface\\Icons\\INV_Misc_Bomb_05",            "Needed later, you can do it now",             { questLater = true } },
+    { "Interface\\Icons\\INV_Misc_Gem_Variety_01",     "Needed later, level too high for now",        { questLaterHigh = true } },
     { "Interface\\Icons\\INV_Fabric_Wool_01",          "Repeatable turn-in, also sellable on the AH", { questActive = true, repeatable = true, questSellable = true } },
-    { "Interface\\Icons\\INV_Sword_04",                "In an equipment set, Bind on Equip",         { equipSet = true, boe = true } },
-    { "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01", "Junk (greyed out)",                          { junk = true } },
+    { "Interface\\Icons\\INV_Sword_04",                "Equipment set, Bind on Equip",                { equipSet = true, boe = true } },
   }
   local previews = {}
   for i, s in ipairs(samples) do
@@ -1110,28 +1143,33 @@ local function QuestList(ids, max)
   return table.concat(parts, ", ")
 end
 
-local function TagIcon(cat, value)
+local function TagIcon(cat, value, color)
   local texture = (type(value) == "number" or type(value) == "string") and value or cat.texture
-  if cat.crop then return ("|T%s:14:14:0:0:64:64:5:59:5:59|t "):format(texture) end
-  return ("|T%s:14:14|t "):format(texture)
+  return IconMarkup(texture, cat, color) .. " "
 end
 
 local function TagLines(tags, why)
   local lines = {}
+  local repeatTint = tags.repeatable and not db.disabled.repeatable
+  local REPEAT_NOTE = " |cff59a6ff(repeatable)|r"
   for _, cat in ipairs(CATEGORIES) do
     local value = tags[cat.key]
     if value and not db.disabled[cat.key] then
-      local text
+      local text, color
       if cat.key == "questActive" then
         text = "Needed for: " .. (#(why.questActive or {}) > 0 and QuestList(why.questActive, 4) or "a quest in your log")
         if why.chain then text = text .. " |cffaaaaaa(step of its quest chain)|r" end
-        if tags.repeatable then text = text .. " |cff59a6ff(repeatable)|r" end
+        if repeatTint then text = text .. REPEAT_NOTE; color = REPEATABLE_COLOR end
       elseif cat.key == "questStart" then
         text = "Starts: " .. (why.questStart and QuestLabel(why.questStart) or "a quest")
       elseif cat.key == "questLater" then
         text = "Needed later for: " .. QuestList(why.questLater, 3)
         if why.chain then text = text .. " |cffaaaaaa(later step of its quest chain)|r" end
-        if tags.repeatable then text = text .. " |cff59a6ff(repeatable)|r" end
+        if repeatTint then text = text .. REPEAT_NOTE; color = REPEATABLE_COLOR end
+      elseif cat.key == "questLaterHigh" then
+        text = "Needed later (level too high for now): " .. QuestList(why.questLaterHigh, 3)
+        if why.chain then text = text .. " |cffaaaaaa(later step of its quest chain)|r" end
+        if repeatTint then text = text .. REPEAT_NOTE; color = REPEATABLE_COLOR end
       elseif cat.key == "questItem" then
         text = "|cffaaaaaaQuest item: no open quest uses it|r"
       elseif cat.key == "questSellable" then
@@ -1139,6 +1177,9 @@ local function TagLines(tags, why)
         local listed = {}
         for _, id in ipairs(why.questActive or {}) do listed[id] = true end
         for _, id in ipairs(why.questLater or {}) do listed[id] = true end
+        if tags.questLaterHigh then
+          for _, id in ipairs(why.questLaterHigh or {}) do listed[id] = true end
+        end
         if why.questStart then listed[why.questStart] = true end
         local lib, extra = QDB(), {}
         for _, id in ipairs(why.questSellable or {}) do
@@ -1166,7 +1207,7 @@ local function TagLines(tags, why)
       elseif cat.key == "junk" then
         text = "|cff9d9d9dJunk: safe to sell|r"
       end
-      if text then lines[#lines + 1] = TagIcon(cat, value) .. text end
+      if text then lines[#lines + 1] = TagIcon(cat, value, color) .. text end
     end
   end
   return lines
@@ -1261,7 +1302,11 @@ local function Explain(query)
     Print("  QuestieDB not loaded")
   else
     local q = QuestInfoForItem(itemID)
-    local function qname(id) return ("%s (%d)"):format(tostring(lib.Quest.Get(id, "name") or "?"), id) end
+    local function qname(id)
+      local req = lib.Quest.Get(id, "requiredLevel")
+      return ("%s (%d%s%s)"):format(tostring(lib.Quest.Get(id, "name") or "?"), id,
+        req and (", req. level " .. req) or "", IsRepeatableQuest(id) and ", repeatable" or "")
+    end
     Print("  quest index: " .. (itemToQuests and "ready" or (indexBuilding and "still building" or "not built")))
     local active = {}
     for _, id in ipairs(q.activeQuests) do active[#active + 1] = qname(id) end
@@ -1399,7 +1444,7 @@ events:SetScript("OnEvent", function(self, event, arg1)
     for _, e in ipairs({
       "BAG_UPDATE_DELAYED", "BANKFRAME_OPENED", "PLAYERBANKSLOTS_CHANGED", "ITEM_LOCK_CHANGED",
       "GET_ITEM_INFO_RECEIVED", "QUEST_LOG_UPDATE", "QUEST_TURNED_IN", "QUEST_ACCEPTED",
-      "EQUIPMENT_SETS_CHANGED", "PLAYER_EQUIPMENT_CHANGED", "BAG_OPEN",
+      "EQUIPMENT_SETS_CHANGED", "PLAYER_EQUIPMENT_CHANGED", "BAG_OPEN", "PLAYER_LEVEL_UP",
     }) do
       pcall(self.RegisterEvent, self, e) -- some events don't exist on every client
     end
@@ -1408,6 +1453,9 @@ events:SetScript("OnEvent", function(self, event, arg1)
   elseif event == "EQUIPMENT_SETS_CHANGED" or event == "PLAYER_EQUIPMENT_CHANGED" then
     ScanEquipmentSets()
     RequestRefresh()
+  elseif event == "PLAYER_LEVEL_UP" then
+    -- UnitLevel can lag behind the event: re-check "level too high" quests a moment later
+    C_Timer.After(1, RequestRefresh)
   else
     RequestRefresh()
   end

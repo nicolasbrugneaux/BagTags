@@ -14,21 +14,23 @@ _G.BagTags = BagTags
 -- `questie` = texture from Questie's Icons folder, used when Questie is loaded; `texture` is the fallback.
 local QUESTIE_ICONS = "Interface\\AddOns\\Questie\\Icons\\"
 local WHITE = { 1, 1, 1 }
--- `desaturate` + `color` tints an icon (questLater/questLaterHigh: Questie's gold loot bag,
+-- `desaturate` + `color` tints an icon (questLater/questLaterHigh: Questie's grey "!",
 -- tinted green / red). `modifier` categories are not drawn: they change other icons.
+local QUEST_BANG = "Interface\\GossipFrame\\AvailableQuestIcon" -- the game's "!" (used without Questie)
 -- Items only needed by repeatable quests (turn-ins) get their quest icon tinted blue instead,
 -- like Questie's blue repeatable-quest marks.
 local REPEATABLE_COLOR = { 0.35, 0.65, 1 }
 local CATEGORIES = {
-  { key = "questActive", label = "Needed by a quest in your log",     quest = true, questie = "loot.blp",      texture = "Interface\\Icons\\INV_Misc_Bag_07", crop = true },
-  { key = "questStart",  label = "Starts a quest",                    quest = true, questie = "available.blp", texture = "Interface\\Icons\\INV_Misc_Note_06", crop = true },
-  { key = "questLater",  label = "Needed later: a quest you can do now", quest = true, questie = "loot.blp", texture = "Interface\\Icons\\INV_Misc_Bag_07", crop = true, desaturate = true, color = { 0.45, 1, 0.4 } },
-  { key = "questLaterHigh", label = "Needed later: quest level too high for now", quest = true, questie = "loot.blp", texture = "Interface\\Icons\\INV_Misc_Bag_07", crop = true, desaturate = true, color = { 1, 0.4, 0.35 } },
-  { key = "questItem",   label = "Quest item (no known open quest)",  quest = true, texture = "Interface\\Icons\\INV_Misc_Note_01", crop = true, desaturate = true, alpha = 0.6 },
-  { key = "repeatable",  label = "Repeatable turn-in: quest icon tinted blue", modifier = true, questie = "loot.blp", texture = "Interface\\Icons\\INV_Misc_Bag_07", crop = true, desaturate = true, color = REPEATABLE_COLOR },
+  -- Quest items: a "!" (gold = in your log; the grey "!" tinted for the other states)
+  { key = "questActive", label = "Needed by a quest in your log",     quest = true, questie = "available.blp",      texture = QUEST_BANG },
+  { key = "questStart",  label = "Starts a quest",                    quest = true, questie = "QuestBook.png",      texture = "Interface\\Icons\\INV_Misc_Book_08", crop = true },
+  { key = "questLater",  label = "Needed later: a quest you can do now", quest = true, questie = "available_gray.blp", texture = QUEST_BANG, desaturate = true, color = { 0.45, 1, 0.4 } },
+  { key = "questLaterHigh", label = "Needed later: quest level too high for now", quest = true, questie = "available_gray.blp", texture = QUEST_BANG, desaturate = true, color = { 1, 0.4, 0.35 } },
+  { key = "questItem",   label = "Quest item (no known open quest)",  quest = true, questie = "available_gray.blp", texture = QUEST_BANG, desaturate = true, alpha = 0.6 },
+  { key = "repeatable",  label = "Repeatable turn-in: quest icon tinted blue", modifier = true, questie = "available_gray.blp", texture = QUEST_BANG, desaturate = true, color = REPEATABLE_COLOR },
   { key = "questSellable", label = "Coin: quest-used item you can sell on the Auction House", badge = true, texture = "Interface\\MoneyFrame\\UI-GoldIcon" },
   { key = "equipSet",    label = "Part of an equipment set",       texture = "Interface\\Icons\\INV_Sword_04", crop = true },
-  { key = "boe",         label = "Bind on Equip (not bound yet)",  texture = "Interface\\AddOns\\BagTags\\Media\\BoE" }, -- 128px sack (Media/BoE.tga)
+  { key = "boe",         label = "Bind on Equip (not bound yet)",  texture = "Interface\\Icons\\INV_Misc_Bag_10", crop = true, pouchItem = 4496 }, -- icon of Small Brown Pouch, resolved at login
   -- Not drawn as an icon: the item's own icon is greyed out instead (texture is only the menu sample)
   { key = "junk",        label = "Junk (poor quality): greyed out", grayout = true, texture = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01", crop = true, desaturate = true },
 }
@@ -782,6 +784,13 @@ end
 
 -- Swap in Questie's icons when Questie is loaded (they match its map/tracker icons).
 local function ResolveTextures()
+  -- Item-based icons (BoE: the Small Brown Pouch's icon); GetItemInfoInstant needs no cache
+  for _, cat in ipairs(CATEGORIES) do
+    if cat.pouchItem then
+      local icon = select(5, GetItemInfoInstant(cat.pouchItem))
+      if icon then cat.texture = icon end
+    end
+  end
   local isLoaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
   if not (isLoaded and isLoaded("Questie")) then return end
   for _, cat in ipairs(CATEGORIES) do

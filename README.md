@@ -2,6 +2,8 @@
 
 A World of Warcraft addon (built for WoW Forever) that puts small icons in the corner of your bag and bank slots, so you can tell at a glance what each item is for.
 
+**[Download on CurseForge](https://www.curseforge.com/wow/addons/bag-tags)** (listed as "Bag Tags"), or grab the zip from [GitHub Releases](https://github.com/nicolasbrugneaux/BagTags/releases/latest).
+
 > **WoW Forever only.** BagTags is built and tested for the WoW Forever client. It is not supported on Retail, Classic Era, or other Classic versions, and won't load there. (The Retail addon called "BagTags" on CurseForge is a different project.)
 
 When [Questie](https://github.com/Questie/Questie) is installed, BagTags uses its quest database (QuestieDB) to know which items your quests need, now or later.
@@ -23,7 +25,9 @@ Hovering an item also lists its tags in the tooltip, with the reason: quest name
 
 ## Install
 
-Download a release and extract it so that you have `Interface/AddOns/BagTags/BagTags.toc`.
+Easiest: install **Bag Tags** with the CurseForge app, or from its [CurseForge page](https://www.curseforge.com/wow/addons/bag-tags). It keeps the addon up to date for you.
+
+Manual: download `BagTags-vX.Y.Z-forever.zip` from [GitHub Releases](https://github.com/nicolasbrugneaux/BagTags/releases/latest) and extract it into your `_forever_/Interface/AddOns` folder, so that you have `Interface/AddOns/BagTags/BagTags.toc`.
 
 From source: clone this repository into `Interface/AddOns/BagTags`, then add the libraries listed in `.pkgmeta` under `Libs/` (or download a release zip, which already includes them).
 

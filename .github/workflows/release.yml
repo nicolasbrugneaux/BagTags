@@ -1,0 +1,28 @@
+# Builds a release zip with the BigWigs packager whenever a version tag is pushed
+# (e.g. `git tag v1.0.0 && git push origin v1.0.0`), then:
+#   - creates a GitHub release with the zip attached
+#   - uploads it to CurseForge (needs the CF_API_KEY repo secret and
+#     `## X-Curse-Project-ID` in BagTags.toc)
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # create the GitHub release
+    env:
+      CF_API_KEY: ${{ secrets.CF_API_KEY }}
+      GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the packager builds the changelog from git history
+
+      - name: Package and release
+        uses: BigWigsMods/packager@v2

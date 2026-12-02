@@ -16,6 +16,8 @@ externals:
     tag: latest
 
 ignore:
+  - Media/logo.png
   - README.md
   - .gitignore
   - .pkgmeta
+  - .github

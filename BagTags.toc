@@ -1,6 +1,6 @@
 ## Interface: 16001
 ## Title: BagTags
-## Notes: Small category icons on bag and bank slots (junk, BoE, equipment set, quest items). Uses QuestieDB when installed.
+## Notes: Small category icons on bag and bank slots (junk, BoE, equipment set, quest items). Uses QuestieDB when installed. WoW Forever only.
 ## Author: nicolasbrugneaux
 ## Version: 1.0.0
 ## IconTexture: Interface\Icons\INV_Misc_Bag_08

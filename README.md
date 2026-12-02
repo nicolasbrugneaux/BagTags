@@ -2,6 +2,8 @@
 
 A World of Warcraft addon (built for WoW Forever) that puts small icons in the corner of your bag and bank slots, so you can tell at a glance what each item is for.
 
+> **WoW Forever only.** BagTags is built and tested for the WoW Forever client. It is not supported on Retail, Classic Era, or other Classic versions, and won't load there. (The Retail addon called "BagTags" on CurseForge is a different project.)
+
 When [Questie](https://github.com/Questie/Questie) is installed, BagTags uses its quest database (QuestieDB) to know which items your quests need, now or later.
 
 ## Tags

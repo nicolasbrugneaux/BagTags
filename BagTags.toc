@@ -7,6 +7,8 @@
 ## OptionalDeps: QuestieDB, Questie
 ## SavedVariables: BagTagsDB
 ## X-License: MIT
+## X-Curse-Project-ID: 1846298
+## X-Website: https://github.com/nicolasbrugneaux/BagTags
 
 Libs\LibStub\LibStub.lua
 Libs\CallbackHandler-1.0\CallbackHandler-1.0.lua

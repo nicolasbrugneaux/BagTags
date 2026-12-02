@@ -19,7 +19,7 @@ When [Questie](https://github.com/Questie/Questie) is installed, BagTags uses it
 | Quest in your log | Needed by a quest you're on right now |
 | Starts a quest | Use it to pick up a quest you haven't done |
 | Needed later | Needed by a quest, or a later step of a quest chain, that you can do now (green "!") |
-| Needed later, level too high | Only needed by quests above your level for now (red "!") |
+| Needed later, level too high | Only needed by quests you can't take yet, or 5+ levels above you (red "!") |
 | Repeatable turn-in | Only needed by repeatable quests (e.g. cloth donations): the "!" turns blue |
 | Unused quest item | Quest item no open quest needs: usually safe to destroy |
 | Sellable on the AH | Coin badge on tradeable items that quests use (other players need them) |

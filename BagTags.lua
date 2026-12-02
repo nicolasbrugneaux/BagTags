@@ -437,13 +437,17 @@ local function Classify(bag, slot)
     why.questStart = q.starts or startsQuestID
   end
   if not tags.questActive and #q.later > 0 then
-    -- Split by level: quests you could pick up (or continue) now vs. ones you're too low for.
+    -- Split by level: quests you could do now vs. ones you're too low for.
+    -- Too high = below its required level, or the quest is "red" in the quest log
+    -- (5+ levels above you; requiredLevel is often missing or very low in the data).
     -- Only one of the two tags is shown; "can do now" wins.
     local lib, level = QDB(), UnitLevel("player") or 0
     local now, high = {}, {}
     for _, questID in ipairs(q.later) do
       local req = lib and lib.Quest.Get(questID, "requiredLevel") or 0
-      table.insert(req > level and high or now, questID)
+      local qlevel = lib and lib.Quest.Get(questID, "questLevel") or 0
+      local tooHigh = req > level or (qlevel > 0 and qlevel - level >= 5)
+      table.insert(tooHigh and high or now, questID)
     end
     if #now > 0 then
       tags.questLater = true
@@ -879,7 +883,7 @@ local OPTION_TEXT = {
   questActive   = { "Quest in your log",  "Needed by a quest you're on right now" },
   questStart    = { "Starts a quest",     "Use it to pick up a quest you haven't done" },
   questLater    = { "Needed later",       "A quest or chain step you can do now (green)" },
-  questLaterHigh = { "Needed later, level too high", "Only for quests above your level (red)" },
+  questLaterHigh = { "Needed later, level too high", "Only for quests 5+ levels above you (red)" },
   questItem     = { "Unused quest item",  "No open quest needs it: usually safe to destroy" },
   repeatable    = { "Repeatable turn-ins", "Quest icon turns blue if only repeatable quests need it" },
   questSellable = { "Sellable on the AH", "Coin on tradeable items that quests use" },
@@ -1312,9 +1316,10 @@ local function Explain(query)
   else
     local q = QuestInfoForItem(itemID)
     local function qname(id)
-      local req = lib.Quest.Get(id, "requiredLevel")
-      return ("%s (%d%s%s)"):format(tostring(lib.Quest.Get(id, "name") or "?"), id,
-        req and (", req. level " .. req) or "", IsRepeatableQuest(id) and ", repeatable" or "")
+      local req, qlevel = lib.Quest.Get(id, "requiredLevel"), lib.Quest.Get(id, "questLevel")
+      return ("%s (%d%s%s%s)"):format(tostring(lib.Quest.Get(id, "name") or "?"), id,
+        qlevel and (", level " .. qlevel) or "", req and (", req. " .. req) or "",
+        IsRepeatableQuest(id) and ", repeatable" or "")
     end
     Print("  quest index: " .. (itemToQuests and "ready" or (indexBuilding and "still building" or "not built")))
     local active = {}

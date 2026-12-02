@@ -3,7 +3,7 @@
 A World of Warcraft addon (built for WoW Forever) that puts small icons in the corner of your bag and bank slots, so you can tell at a glance what each item is for.
 
 <p align="center">
-  <a href="https://www.curseforge.com/wow/addons/bag-tags"><img src="https://img.shields.io/badge/Download%20on-CurseForge-F16436?style=for-the-badge&logo=curseforge&logoColor=white" alt="Download on CurseForge" height="40"></a>
+  <a href="https://www.curseforge.com/wow/addons/bag-tags-forever"><img src="https://img.shields.io/badge/Download%20on-CurseForge-F16436?style=for-the-badge&logo=curseforge&logoColor=white" alt="Download on CurseForge" height="40"></a>
 </p>
 
 Listed on CurseForge as **Bag Tags**. You can also grab the zip from [GitHub Releases](https://github.com/nicolasbrugneaux/BagTags/releases/latest).
@@ -29,7 +29,7 @@ Hovering an item also lists its tags in the tooltip, with the reason: quest name
 
 ## Install
 
-Easiest: install **Bag Tags** with the CurseForge app, or from its [CurseForge page](https://www.curseforge.com/wow/addons/bag-tags). It keeps the addon up to date for you.
+Easiest: install **Bag Tags** with the CurseForge app, or from its [CurseForge page](https://www.curseforge.com/wow/addons/bag-tags-forever). It keeps the addon up to date for you.
 
 Manual: download `BagTags-vX.Y.Z-forever.zip` from [GitHub Releases](https://github.com/nicolasbrugneaux/BagTags/releases/latest) and extract it into your `_forever_/Interface/AddOns` folder, so that you have `Interface/AddOns/BagTags/BagTags.toc`.
 

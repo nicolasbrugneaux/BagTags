@@ -41,7 +41,24 @@ for _, c in ipairs(CATEGORIES) do
   if not (c.badge or c.grayout or c.modifier) then NUM_ICON_CATEGORIES = NUM_ICON_CATEGORIES + 1 end
 end
 
-local DEFAULTS = { size = 13, maxIcons = 3, tooltip = true, sellJunk = false, disabled = {}, minimap = {} }
+local DEFAULTS = { size = 13, maxIcons = 3, tooltip = true, sellJunk = false, disabled = {}, minimap = {}, pins = {} }
+
+-- Pins: your own tags, set with Alt+right-click, saved per item (account-wide).
+-- db.pins[itemID] = { kind = "keep" | "alt" | "sell" | "custom", label = "text" (custom only) }
+local PIN_TEXTURE = "Interface\\AddOns\\BagTags\\Media\\Pin"
+local PIN_KINDS = {
+  { key = "keep",   label = "Keep",    color = { 0.35, 0.9, 0.35 },  note = "never sold by junk selling" },
+  { key = "alt",    label = "For alt", color = { 0.35, 0.65, 1 },    note = "never sold by junk selling" },
+  { key = "sell",   label = "Sell",    color = { 1, 0.78, 0.15 },    note = "sold by junk selling" },
+  { key = "custom", label = "Custom",  color = { 0.85, 0.5, 1 },     note = "never sold by junk selling" },
+}
+local PIN_BY_KEY = {}
+for _, k in ipairs(PIN_KINDS) do PIN_BY_KEY[k.key] = k end
+
+local function PinLabel(pin)
+  local kind = PIN_BY_KEY[pin.kind] or PIN_BY_KEY.custom
+  return (pin.kind == "custom" and pin.label and pin.label ~= "") and pin.label or kind.label, kind
+end
 local db
 
 --------------------------------------------------------------------------------
@@ -493,6 +510,9 @@ local function Classify(bag, slot)
   -- Junk
   if info.quality == 0 and not info.hasNoValue then tags.junk = true end
 
+  -- Your own pin (not a category: drawn in the top-right corner)
+  tags.pin = db.pins[itemID]
+
   return tags, why
 end
 
@@ -621,15 +641,43 @@ local function Render(button, tags, ignorePause)
   elseif o.badge then
     o.badge:Hide()
   end
-  o:SetShown(n > 0)
+
+  -- Pin in the top-right corner (not counted against "max icons")
+  local pin = tags.pin
+  if pin then
+    if not o.pin then o.pin = o:CreateTexture(nil, "OVERLAY", nil, 3) end
+    local _, kind = PinLabel(pin)
+    o.pin:ClearAllPoints()
+    o.pin:SetSize(size, size)
+    o.pin:SetPoint("TOPRIGHT", o, "TOPRIGHT", 0, 0)
+    o.pin:SetTexture(PIN_TEXTURE)
+    o.pin:SetVertexColor(unpack(kind.color))
+    o.pin:Show()
+  elseif o.pin then
+    o.pin:Hide()
+  end
+  o:SetShown(n > 0 or pin ~= nil)
 end
 
 local buttonSlots = setmetatable({}, { __mode = "k" }) -- [button] = { bag, slot } (for tooltips)
+
+local pinHooked = setmetatable({}, { __mode = "k" })
 
 local function UpdateButton(button, bag, slot)
   if not (button and bag and slot) then return end
   local pos = buttonSlots[button]
   if pos then pos[1], pos[2] = bag, slot else buttonSlots[button] = { bag, slot } end
+  -- Alt+right-click opens the pin menu. With a modifier held the game treats it as a
+  -- modified click, so the item is not used.
+  if not pinHooked[button] and button.HookScript then
+    pinHooked[button] = true
+    button:HookScript("OnClick", function(self, mouseButton)
+      if mouseButton == "RightButton" and IsAltKeyDown() and BagTags.OpenPinMenu then
+        local p = buttonSlots[self]
+        if p then BagTags.OpenPinMenu(self, p[1], p[2]) end
+      end
+    end)
+  end
   Render(button, (Classify(bag, slot)))
 end
 
@@ -808,6 +856,7 @@ local function PrintHelp()
   Print("/bagtags (no argument) opens the options menu.")
   Print("/bagtags why <item> explains why an item in your bags has (or lacks) a tag.")
   Print("/bagtags minimap shows/hides the minimap button, /bagtags pause pauses all tags.")
+  Print("Alt+right-click an item to pin it (Keep, For alt, Sell, or your own label). /bagtags pins lists them, /bagtags unpin all clears them.")
   Print(("/bagtags sell sells your junk at an open vendor, /bagtags autosell (now %s) does it on every visit.")
     :format(db.sellJunk and "on" or "off"))
   Print(QDB() and "QuestieDB detected: quest tags active." or "|cffff8040QuestieDB not loaded|r: only basic quest tags.")
@@ -1035,7 +1084,7 @@ local function CreateOptionsPanel()
   pauseCheck.icon:SetTexture("Interface\\TimeManager\\PauseButton")
 
   local sellCheck = CreateCheckRow(panel, COLUMN_RIGHT, rightY - 274, "Sell junk at vendors",
-    "Sells grey items when you open a vendor (or /bagtags sell)", function(self)
+    "Grey and \"Sell\"-pinned items, when you open a vendor", function(self)
       db.sellJunk = self:GetChecked() and true or false
     end)
   sellCheck.icon:SetTexture("Interface\\Icons\\INV_Misc_Coin_02")
@@ -1048,7 +1097,7 @@ local function CreateOptionsPanel()
     { "Interface\\Icons\\INV_Misc_Bomb_05",            "Needed later, you can do it now",             { questLater = true } },
     { "Interface\\Icons\\INV_Misc_Gem_Variety_01",     "Needed later, level too high for now",        { questLaterHigh = true } },
     { "Interface\\Icons\\INV_Fabric_Wool_01",          "Repeatable turn-in, also sellable on the AH", { questActive = true, repeatable = true, questSellable = true } },
-    { "Interface\\Icons\\INV_Sword_04",                "Equipment set, Bind on Equip",                { equipSet = true, boe = true } },
+    { "Interface\\Icons\\INV_Sword_04",                "Equipment set, Bind on Equip, pinned Keep",   { equipSet = true, boe = true, pin = { kind = "keep" } } },
   }
   local previews = {}
   for i, s in ipairs(samples) do
@@ -1078,7 +1127,7 @@ local function CreateOptionsPanel()
 
   local hint = panel:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
   hint:SetPoint("LEFT", reset, "RIGHT", 12, 0)
-  hint:SetText("Tip: |cffffffff/bagtags why <item>|r explains any item's tags.")
+  hint:SetText("|cffffffffAlt+right-click|r an item to pin it.  |cffffffff/bagtags why <item>|r explains its tags.")
 
   local function RefreshPanel()
     status:SetText(QDB() and "|cff40ff40QuestieDB connected|r"
@@ -1226,6 +1275,13 @@ local function TagLines(tags, why)
       end
       if text then lines[#lines + 1] = TagIcon(cat, value, color) .. text end
     end
+  end
+  if tags.pin then
+    local label, kind = PinLabel(tags.pin)
+    local c = kind.color
+    local icon = ("|T%s:14:14:0:0:64:64:0:64:0:64:%d:%d:%d|t "):format(PIN_TEXTURE,
+      math.floor(c[1] * 255), math.floor(c[2] * 255), math.floor(c[3] * 255))
+    lines[#lines + 1] = icon .. "Pinned: |cffffffff" .. label .. "|r |cffaaaaaa(" .. kind.note .. ")|r"
   end
   return lines
 end
@@ -1380,13 +1436,16 @@ local function SellJunk(manual)
   local numSlots = (C_Container and C_Container.GetContainerNumSlots) or GetContainerNumSlots
   local lastBag = NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4
 
-  -- Grey items with a vendor price, never anything a quest needs
+  -- Grey items and items pinned "Sell", with a vendor price. Never anything a quest needs,
+  -- an equipment-set item, or a grey item you pinned with another pin (Keep, For alt...).
   local queue, total = {}, 0
   for bag = 0, lastBag do
     for slot = 1, numSlots(bag) or 0 do
       local tags = Classify(bag, slot)
-      if tags and tags.junk and not (tags.questActive or tags.questStart or tags.questLater
-          or tags.questLaterHigh or tags.questItem) then
+      local pin = tags and tags.pin
+      local wanted = tags and ((tags.junk and not pin) or (pin and pin.kind == "sell"))
+      if wanted and not (tags.questActive or tags.questStart or tags.questLater
+          or tags.questLaterHigh or tags.questItem or tags.equipSet) then
         local info = getInfo(bag, slot)
         local count, locked
         if type(info) == "table" then
@@ -1425,13 +1484,133 @@ local function SellJunk(manual)
         local gained = GetMoney() - startMoney
         if gained <= 0 then gained = total end
         local money = (GetCoinTextureString and GetCoinTextureString(gained)) or (gained .. "c")
-        Print(("sold %d junk item%s for %s."):format(#queue, #queue == 1 and "" or "s", money))
+        Print(("sold %d item%s for %s."):format(#queue, #queue == 1 and "" or "s", money))
       end)
     end
   end
   tick()
 end
 BagTags.SellJunk = SellJunk
+
+--------------------------------------------------------------------------------
+-- Pins (Alt+right-click menu)
+--------------------------------------------------------------------------------
+
+local function ItemNameOf(itemID)
+  return GetItemInfo(itemID) or ("item " .. itemID)
+end
+
+local function SetPin(itemID, kind, label)
+  if not itemID then return end
+  if kind then
+    db.pins[itemID] = { kind = kind, label = (kind == "custom") and label or nil }
+    Print(("pinned %s: %s"):format(ItemNameOf(itemID), (PinLabel(db.pins[itemID]))))
+  else
+    db.pins[itemID] = nil
+    Print("unpinned " .. ItemNameOf(itemID))
+  end
+  RequestRefresh()
+end
+BagTags.SetPin = SetPin
+
+StaticPopupDialogs.BAGTAGS_PIN_LABEL = {
+  text = "Pin label for %s:",
+  button1 = ACCEPT or "Accept",
+  button2 = CANCEL or "Cancel",
+  hasEditBox = true,
+  maxLetters = 24,
+  timeout = 0,
+  whileDead = true,
+  hideOnEscape = true,
+  OnShow = function(self, itemID)
+    local eb = self.editBox or self.EditBox
+    local pin = db.pins[itemID or self.data or 0]
+    eb:SetText(pin and pin.kind == "custom" and pin.label or "")
+    eb:SetFocus()
+  end,
+  OnAccept = function(self, itemID)
+    local text = strtrim((self.editBox or self.EditBox):GetText() or "")
+    if text ~= "" then SetPin(itemID, "custom", text) end
+  end,
+  EditBoxOnEnterPressed = function(self)
+    local popup = self:GetParent()
+    StaticPopupDialogs.BAGTAGS_PIN_LABEL.OnAccept(popup, popup.data)
+    popup:Hide()
+  end,
+  EditBoxOnEscapePressed = function(self) self:GetParent():Hide() end,
+}
+
+local function AskCustomLabel(itemID)
+  local popup = StaticPopup_Show("BAGTAGS_PIN_LABEL", ItemNameOf(itemID), nil, itemID)
+  if popup then popup.data = itemID end
+end
+
+local dropdown -- fallback menu for clients without MenuUtil
+
+function BagTags.OpenPinMenu(owner, bag, slot)
+  local info = GetSlotInfo(bag, slot)
+  if not info then return end
+  local itemID = info.itemID
+  local current = db.pins[itemID]
+
+  if MenuUtil and MenuUtil.CreateContextMenu then
+    MenuUtil.CreateContextMenu(owner, function(_, root)
+      root:CreateTitle("Pin " .. ItemNameOf(itemID))
+      for _, kind in ipairs(PIN_KINDS) do
+        if kind.key ~= "custom" then
+          root:CreateRadio(kind.label,
+            function() return current and current.kind == kind.key end,
+            function() SetPin(itemID, kind.key) end)
+        end
+      end
+      root:CreateButton("Custom label...", function() AskCustomLabel(itemID) end)
+      if current then root:CreateButton("|cffff6060Remove pin|r", function() SetPin(itemID, nil) end) end
+    end)
+    return
+  end
+
+  -- Older menu API
+  if not dropdown then
+    dropdown = CreateFrame("Frame", "BagTagsPinMenu", UIParent, "UIDropDownMenuTemplate")
+  end
+  UIDropDownMenu_Initialize(dropdown, function()
+    local i = UIDropDownMenu_CreateInfo()
+    i.text, i.isTitle, i.notCheckable = "Pin " .. ItemNameOf(itemID), true, true
+    UIDropDownMenu_AddButton(i)
+    for _, kind in ipairs(PIN_KINDS) do
+      if kind.key ~= "custom" then
+        i = UIDropDownMenu_CreateInfo()
+        i.text = kind.label
+        i.checked = current and current.kind == kind.key
+        i.func = function() SetPin(itemID, kind.key) end
+        UIDropDownMenu_AddButton(i)
+      end
+    end
+    i = UIDropDownMenu_CreateInfo()
+    i.text, i.notCheckable = "Custom label...", true
+    i.func = function() AskCustomLabel(itemID) end
+    UIDropDownMenu_AddButton(i)
+    if current then
+      i = UIDropDownMenu_CreateInfo()
+      i.text, i.notCheckable = "|cffff6060Remove pin|r", true
+      i.func = function() SetPin(itemID, nil) end
+      UIDropDownMenu_AddButton(i)
+    end
+  end, "MENU")
+  ToggleDropDownMenu(1, nil, dropdown, "cursor", 0, 0)
+end
+
+local function ListPins()
+  local n = 0
+  for itemID, pin in pairs(db.pins) do
+    n = n + 1
+    local label, kind = PinLabel(pin)
+    local c = kind.color
+    Print(("  |cff%02x%02x%02x%s|r: %s"):format(math.floor(c[1] * 255), math.floor(c[2] * 255), math.floor(c[3] * 255), label,
+      select(2, GetItemInfo(itemID)) or ItemNameOf(itemID)))
+  end
+  if n == 0 then Print("no pins yet: Alt+right-click an item in your bags to pin it.") end
+end
 
 local function CreateMinimapButton()
   local LDB = LibStub and LibStub("LibDataBroker-1.1", true)
@@ -1492,6 +1671,13 @@ SlashCmdList.BAGTAGS = function(msg)
     return
   elseif cmd == "pause" then
     return SetPaused(not db.paused)
+  elseif cmd == "pins" then
+    return ListPins()
+  elseif cmd == "unpin" and arg == "all" then
+    local n = 0
+    for _ in pairs(db.pins) do n = n + 1 end
+    wipe(db.pins)
+    Print(("removed %d pin%s."):format(n, n == 1 and "" or "s"))
   elseif cmd == "sell" then
     return SellJunk(true)
   elseif cmd == "autosell" then

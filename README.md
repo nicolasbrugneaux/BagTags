@@ -26,6 +26,7 @@ When [Questie](https://github.com/Questie/Questie) is installed, BagTags uses it
 | Equipment set | Item is in an equipment set; shows that set's own icon |
 | Bind on Equip | Not bound yet, so it can still be traded |
 | Junk | Grey items: the item icon itself is greyed out |
+| Pin | Your own tag (top-right corner): green Keep, blue For alt, gold Sell, purple custom label |
 
 Hovering an item also lists its tags in the tooltip, with the reason: quest names (coloured by difficulty), set names, and so on.
 
@@ -42,7 +43,8 @@ From source: clone this repository into `Interface/AddOns/BagTags`, then add the
 - Minimap button: left-click opens the options, right-click pauses or resumes all tags.
 - Options: Esc > Options > AddOns > BagTags, or `/bagtags`.
 - `/bagtags why <item>`: explains why an item in your bags has (or doesn't have) a tag.
-- Junk selling (off by default): turn on "Sell junk at vendors" in the options, or `/bagtags autosell`, to sell grey items whenever you open a vendor. `/bagtags sell` does it once. Items a quest needs are never sold.
+- Pins: **Alt+right-click** an item in your bags or bank to pin it: Keep, For alt, Sell, or your own label. The pin shows in the slot's top-right corner and in the tooltip, and is saved for that item on your whole account. `/bagtags pins` lists them, `/bagtags unpin all` clears them.
+- Junk selling (off by default): turn on "Sell junk at vendors" in the options, or `/bagtags autosell`, to sell grey items whenever you open a vendor. `/bagtags sell` does it once. Items pinned "Sell" are sold too; grey items with any other pin are kept. Items a quest needs, or in an equipment set, are never sold.
 - `/bagtags toggle <tag>`, `/bagtags size <8-24>`, `/bagtags max <n>`, `/bagtags minimap`, `/bagtags pause`, `/bagtags help`.
 
 ## Development

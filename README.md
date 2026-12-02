@@ -2,7 +2,16 @@
 
 A World of Warcraft addon (built for WoW Forever) that puts small icons in the corner of your bag and bank slots, so you can tell at a glance what each item is for.
 
-**[Download on CurseForge](https://www.curseforge.com/wow/addons/bag-tags)** (listed as "Bag Tags"), or grab the zip from [GitHub Releases](https://github.com/nicolasbrugneaux/BagTags/releases/latest).
+<p align="center">
+  <a href="https://www.curseforge.com/wow/addons/bag-tags"><img src="https://img.shields.io/badge/Download%20on-CurseForge-F16436?style=for-the-badge&logo=curseforge&logoColor=white" alt="Download on CurseForge" height="40"></a>
+  <br>
+  <a href="https://www.curseforge.com/wow/addons/bag-tags"><img src="https://img.shields.io/curseforge/dt/1846298?logo=curseforge&label=downloads&color=F16436" alt="CurseForge downloads"></a>
+  <a href="https://github.com/nicolasbrugneaux/BagTags/releases/latest"><img src="https://img.shields.io/github/v/release/nicolasbrugneaux/BagTags?label=latest&logo=github" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/WoW-Forever-8a6d3b" alt="WoW Forever">
+  <img src="https://img.shields.io/github/license/nicolasbrugneaux/BagTags" alt="MIT License">
+</p>
+
+Listed on CurseForge as **Bag Tags**. You can also grab the zip from [GitHub Releases](https://github.com/nicolasbrugneaux/BagTags/releases/latest).
 
 > **WoW Forever only.** BagTags is built and tested for the WoW Forever client. It is not supported on Retail, Classic Era, or other Classic versions, and won't load there. (The Retail addon called "BagTags" on CurseForge is a different project.)
 

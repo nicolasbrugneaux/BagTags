@@ -1,0 +1,16 @@
+## Interface: 16001
+## Title: BagTags
+## Notes: Small category icons on bag and bank slots (junk, BoE, equipment set, quest items). Uses QuestieDB when installed.
+## Author: nicolasbrugneaux
+## Version: 1.0.0
+## IconTexture: Interface\Icons\INV_Misc_Bag_08
+## OptionalDeps: QuestieDB, Questie
+## SavedVariables: BagTagsDB
+## X-License: MIT
+
+Libs\LibStub\LibStub.lua
+Libs\CallbackHandler-1.0\CallbackHandler-1.0.lua
+Libs\LibDataBroker-1.1\LibDataBroker-1.1.lua
+Libs\LibDBIcon-1.0\LibDBIcon-1.0.lua
+
+BagTags.lua

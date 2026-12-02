@@ -1,0 +1,6 @@
+# Third-party libraries: fetched by the packager from .pkgmeta, not committed
+Libs/
+
+# Release builds
+.release/
+*.zip

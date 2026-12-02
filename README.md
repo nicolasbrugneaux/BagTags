@@ -1,0 +1,43 @@
+# BagTags
+
+A World of Warcraft addon (built for WoW Forever) that puts small icons in the corner of your bag and bank slots, so you can tell at a glance what each item is for.
+
+When [Questie](https://github.com/Questie/Questie) is installed, BagTags uses its quest database (QuestieDB) to know which items your quests need, now or later.
+
+## Tags
+
+| Tag | Meaning |
+|---|---|
+| Quest in your log | Needed by a quest you're on right now |
+| Starts a quest | Use it to pick up a quest you haven't done |
+| Needed later | Needed by a quest, or a later step of a quest chain, you haven't reached yet |
+| Unused quest item | Quest item no open quest needs: usually safe to destroy |
+| Sellable on the AH | Coin badge on tradeable items that quests use (other players need them) |
+| Equipment set | Item is in an equipment set; shows that set's own icon |
+| Bind on Equip | Not bound yet, so it can still be traded |
+| Junk | Grey items: the item icon itself is greyed out |
+
+Hovering an item also lists its tags in the tooltip, with the reason: quest names (coloured by difficulty), set names, and so on.
+
+## Install
+
+Download a release and extract it so that you have `Interface/AddOns/BagTags/BagTags.toc`.
+
+From source: clone this repository into `Interface/AddOns/BagTags`, then add the libraries listed in `.pkgmeta` under `Libs/` (or download a release zip, which already includes them).
+
+## Usage
+
+- Minimap button: left-click opens the options, right-click pauses or resumes all tags.
+- Options: Esc > Options > AddOns > BagTags, or `/bagtags`.
+- `/bagtags why <item>`: explains why an item in your bags has (or doesn't have) a tag.
+- `/bagtags toggle <tag>`, `/bagtags size <8-24>`, `/bagtags max <n>`, `/bagtags minimap`, `/bagtags pause`, `/bagtags help`.
+
+## Development
+
+Releases are built with the [BigWigs packager](https://github.com/BigWigsMods/packager), which reads `.pkgmeta` to fetch the libraries into `Libs/`. `Libs/` is not committed.
+
+Bundled libraries (in release zips): LibStub, CallbackHandler-1.0, LibDataBroker-1.1, LibDBIcon-1.0. Each belongs to its own authors and keeps its own licence.
+
+## License
+
+BagTags' own code is released under the [MIT License](LICENSE).

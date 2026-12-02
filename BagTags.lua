@@ -28,7 +28,7 @@ local CATEGORIES = {
   { key = "repeatable",  label = "Repeatable turn-in: quest icon tinted blue", modifier = true, questie = "loot.blp", texture = "Interface\\Icons\\INV_Misc_Bag_07", crop = true, desaturate = true, color = REPEATABLE_COLOR },
   { key = "questSellable", label = "Coin: quest-used item you can sell on the Auction House", badge = true, texture = "Interface\\MoneyFrame\\UI-GoldIcon" },
   { key = "equipSet",    label = "Part of an equipment set",       texture = "Interface\\Icons\\INV_Sword_04", crop = true },
-  { key = "boe",         label = "Bind on Equip (not bound yet)",  texture = "Interface\\GroupFrame\\UI-Group-MasterLooter" },
+  { key = "boe",         label = "Bind on Equip (not bound yet)",  texture = "Interface\\AddOns\\BagTags\\Media\\BoE" }, -- 128px sack (Media/BoE.tga)
   -- Not drawn as an icon: the item's own icon is greyed out instead (texture is only the menu sample)
   { key = "junk",        label = "Junk (poor quality): greyed out", grayout = true, texture = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01", crop = true, desaturate = true },
 }

@@ -42,6 +42,7 @@ From source: clone this repository into `Interface/AddOns/BagTags`, then add the
 - Minimap button: left-click opens the options, right-click pauses or resumes all tags.
 - Options: Esc > Options > AddOns > BagTags, or `/bagtags`.
 - `/bagtags why <item>`: explains why an item in your bags has (or doesn't have) a tag.
+- Junk selling (off by default): turn on "Sell junk at vendors" in the options, or `/bagtags autosell`, to sell grey items whenever you open a vendor. `/bagtags sell` does it once. Items a quest needs are never sold.
 - `/bagtags toggle <tag>`, `/bagtags size <8-24>`, `/bagtags max <n>`, `/bagtags minimap`, `/bagtags pause`, `/bagtags help`.
 
 ## Development

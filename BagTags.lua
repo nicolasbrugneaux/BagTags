@@ -41,7 +41,7 @@ for _, c in ipairs(CATEGORIES) do
   if not (c.badge or c.grayout or c.modifier) then NUM_ICON_CATEGORIES = NUM_ICON_CATEGORIES + 1 end
 end
 
-local DEFAULTS = { size = 13, maxIcons = 3, tooltip = true, disabled = {}, minimap = {} }
+local DEFAULTS = { size = 13, maxIcons = 3, tooltip = true, sellJunk = false, disabled = {}, minimap = {} }
 local db
 
 --------------------------------------------------------------------------------
@@ -808,6 +808,8 @@ local function PrintHelp()
   Print("/bagtags (no argument) opens the options menu.")
   Print("/bagtags why <item> explains why an item in your bags has (or lacks) a tag.")
   Print("/bagtags minimap shows/hides the minimap button, /bagtags pause pauses all tags.")
+  Print(("/bagtags sell sells your junk at an open vendor, /bagtags autosell (now %s) does it on every visit.")
+    :format(db.sellJunk and "on" or "off"))
   Print(QDB() and "QuestieDB detected: quest tags active." or "|cffff8040QuestieDB not loaded|r: only basic quest tags.")
 end
 
@@ -1032,6 +1034,13 @@ local function CreateOptionsPanel()
     end)
   pauseCheck.icon:SetTexture("Interface\\TimeManager\\PauseButton")
 
+  local sellCheck = CreateCheckRow(panel, COLUMN_RIGHT, rightY - 274, "Sell junk at vendors",
+    "Sells grey items when you open a vendor (or /bagtags sell)", function(self)
+      db.sellJunk = self:GetChecked() and true or false
+    end)
+  sellCheck.icon:SetTexture("Interface\\Icons\\INV_Misc_Coin_02")
+  sellCheck.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+
   -- Preview -------------------------------------------------------------------
   CreateSectionHeader(panel, "Preview", COLUMN_LEFT, leftY - 10)
   local samples = {
@@ -1083,12 +1092,14 @@ local function CreateOptionsPanel()
     tooltipCheck:SetChecked(db.tooltip and true or false)
     minimapCheck:SetChecked(not db.minimap.hide)
     pauseCheck:SetChecked(db.paused and true or false)
+    sellCheck:SetChecked(db.sellJunk and true or false)
     panel.RefreshPreview()
   end
 
   reset:SetScript("OnClick", function()
     wipe(db.disabled)
     db.size, db.maxIcons, db.tooltip = DEFAULTS.size, DEFAULTS.maxIcons, DEFAULTS.tooltip
+    db.sellJunk = DEFAULTS.sellJunk
     RefreshPanel()
     RequestRefresh()
   end)
@@ -1352,6 +1363,76 @@ local function SetPaused(paused)
   RequestRefresh()
 end
 
+--------------------------------------------------------------------------------
+-- Junk selling (at an open vendor)
+--------------------------------------------------------------------------------
+
+local SELL_PER_TICK = 8 -- the server drops sales sent too fast; sell in small batches
+local sellToken = 0     -- bumped to cancel a run (vendor closed, new run started)
+
+local function SellJunk(manual)
+  if not (MerchantFrame and MerchantFrame:IsShown()) then
+    if manual then Print("open a vendor first.") end
+    return
+  end
+  local useItem = (C_Container and C_Container.UseContainerItem) or UseContainerItem
+  local getInfo = (C_Container and C_Container.GetContainerItemInfo) or GetContainerItemInfo
+  local numSlots = (C_Container and C_Container.GetContainerNumSlots) or GetContainerNumSlots
+  local lastBag = NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4
+
+  -- Grey items with a vendor price, never anything a quest needs
+  local queue, total = {}, 0
+  for bag = 0, lastBag do
+    for slot = 1, numSlots(bag) or 0 do
+      local tags = Classify(bag, slot)
+      if tags and tags.junk and not (tags.questActive or tags.questStart or tags.questLater
+          or tags.questLaterHigh or tags.questItem) then
+        local info = getInfo(bag, slot)
+        local count, locked
+        if type(info) == "table" then
+          count, locked = info.stackCount, info.isLocked
+        else
+          count, locked = select(2, getInfo(bag, slot)), select(3, getInfo(bag, slot))
+        end
+        local price = select(11, GetItemInfo(GetSlotInfo(bag, slot).itemID)) or 0
+        if not locked and price > 0 then
+          queue[#queue + 1] = { bag, slot }
+          total = total + price * (count or 1)
+        end
+      end
+    end
+  end
+  if #queue == 0 then
+    if manual then Print("no junk to sell.") end
+    return
+  end
+
+  sellToken = sellToken + 1
+  local token, i, startMoney = sellToken, 1, GetMoney()
+  local function tick()
+    if token ~= sellToken or not (MerchantFrame and MerchantFrame:IsShown()) then return end
+    for _ = 1, SELL_PER_TICK do
+      local item = queue[i]
+      if not item then break end
+      useItem(item[1], item[2])
+      i = i + 1
+    end
+    if i <= #queue then
+      C_Timer.After(0.2, tick)
+    else
+      -- Report what actually came in (a vendor can refuse an item), once the last sale lands
+      C_Timer.After(0.6, function()
+        local gained = GetMoney() - startMoney
+        if gained <= 0 then gained = total end
+        local money = (GetCoinTextureString and GetCoinTextureString(gained)) or (gained .. "c")
+        Print(("sold %d junk item%s for %s."):format(#queue, #queue == 1 and "" or "s", money))
+      end)
+    end
+  end
+  tick()
+end
+BagTags.SellJunk = SellJunk
+
 local function CreateMinimapButton()
   local LDB = LibStub and LibStub("LibDataBroker-1.1", true)
   local DBIcon = LibStub and LibStub("LibDBIcon-1.0", true)
@@ -1411,6 +1492,12 @@ SlashCmdList.BAGTAGS = function(msg)
     return
   elseif cmd == "pause" then
     return SetPaused(not db.paused)
+  elseif cmd == "sell" then
+    return SellJunk(true)
+  elseif cmd == "autosell" then
+    db.sellJunk = not db.sellJunk
+    Print(db.sellJunk and "junk is sold automatically at vendors" or "automatic junk selling off")
+    return
   elseif cmd == "" or cmd == "options" or cmd == "config" then
     return BagTags.OpenOptions()
   else
@@ -1452,6 +1539,7 @@ events:SetScript("OnEvent", function(self, event, arg1)
       "BAG_UPDATE_DELAYED", "BANKFRAME_OPENED", "PLAYERBANKSLOTS_CHANGED", "ITEM_LOCK_CHANGED",
       "GET_ITEM_INFO_RECEIVED", "QUEST_LOG_UPDATE", "QUEST_TURNED_IN", "QUEST_ACCEPTED",
       "EQUIPMENT_SETS_CHANGED", "PLAYER_EQUIPMENT_CHANGED", "BAG_OPEN", "PLAYER_LEVEL_UP",
+      "MERCHANT_SHOW", "MERCHANT_CLOSED",
     }) do
       pcall(self.RegisterEvent, self, e) -- some events don't exist on every client
     end
@@ -1460,6 +1548,11 @@ events:SetScript("OnEvent", function(self, event, arg1)
   elseif event == "EQUIPMENT_SETS_CHANGED" or event == "PLAYER_EQUIPMENT_CHANGED" then
     ScanEquipmentSets()
     RequestRefresh()
+  elseif event == "MERCHANT_SHOW" then
+    -- next frame: MerchantFrame:IsShown() is not true yet while the event fires
+    if db.sellJunk then C_Timer.After(0.1, function() SellJunk(false) end) end
+  elseif event == "MERCHANT_CLOSED" then
+    sellToken = sellToken + 1 -- stop a run in progress
   elseif event == "PLAYER_LEVEL_UP" then
     -- UnitLevel can lag behind the event: re-check "level too high" quests a moment later
     C_Timer.After(1, RequestRefresh)

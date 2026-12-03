@@ -45,7 +45,7 @@ local DEFAULTS = { size = 13, maxIcons = 3, tooltip = true, sellJunk = false, di
 
 -- Pins: your own tags, set with Alt+right-click, saved per item (account-wide).
 -- db.pins[itemID] = { kind = "keep" | "alt" | "sell" | "custom", label = "text" (custom only) }
-local PIN_TEXTURE = "Interface\\AddOns\\BagTags\\Media\\Pin"
+local PIN_TEXTURE = "Interface\\AddOns\\BagTags\\Media\\Ribbon" -- bookmark ribbon, centred in a square texture
 local PIN_KINDS = {
   { key = "keep",   label = "Keep",    color = { 0.35, 0.9, 0.35 },  note = "never sold by junk selling" },
   { key = "alt",    label = "For alt", color = { 0.35, 0.65, 1 },    note = "never sold by junk selling" },
@@ -642,14 +642,16 @@ local function Render(button, tags, ignorePause)
     o.badge:Hide()
   end
 
-  -- Pin in the top-right corner (not counted against "max icons")
+  -- Pin: a bookmark ribbon hanging from the top-right edge (not counted against "max icons").
+  -- The ribbon fills the middle of its texture, so draw it larger and shift it right.
   local pin = tags.pin
   if pin then
     if not o.pin then o.pin = o:CreateTexture(nil, "OVERLAY", nil, 3) end
     local _, kind = PinLabel(pin)
+    local ps = math.floor(size * 1.4 + 0.5)
     o.pin:ClearAllPoints()
-    o.pin:SetSize(size, size)
-    o.pin:SetPoint("TOPRIGHT", o, "TOPRIGHT", 0, 0)
+    o.pin:SetSize(ps, ps)
+    o.pin:SetPoint("TOPRIGHT", o, "TOPRIGHT", math.floor(ps * 0.22 + 0.5), 0)
     o.pin:SetTexture(PIN_TEXTURE)
     o.pin:SetVertexColor(unpack(kind.color))
     o.pin:Show()

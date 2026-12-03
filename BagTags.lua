@@ -28,7 +28,7 @@ local CATEGORIES = {
   { key = "questLaterHigh", label = "Needed later: quest level too high for now", quest = true, questie = "available_gray.blp", texture = QUEST_BANG, desaturate = true, color = { 1, 0.4, 0.35 } },
   { key = "questItem",   label = "Quest item (no known open quest)",  quest = true, questie = "available_gray.blp", texture = QUEST_BANG, desaturate = true, alpha = 0.6 },
   { key = "repeatable",  label = "Repeatable turn-in: quest icon tinted blue", modifier = true, questie = "available_gray.blp", texture = QUEST_BANG, desaturate = true, color = REPEATABLE_COLOR },
-  { key = "questSellable", label = "Coin: quest-used item you can sell on the Auction House", badge = true, texture = "Interface\\MoneyFrame\\UI-GoldIcon" },
+  { key = "questSellable", label = "Coin: quest-used item you can sell on the Auction House", badge = true, texture = "Interface\\AddOns\\BagTags\\Media\\Coin" },
   { key = "equipSet",    label = "Part of an equipment set",       texture = "Interface\\Icons\\INV_Sword_04", crop = true },
   { key = "boe",         label = "Bind on Equip (not bound yet)",  texture = "Interface\\GroupFrame\\UI-Group-MasterLooter" },
   -- Not drawn as an icon: the item's own icon is greyed out instead (texture is only the menu sample)

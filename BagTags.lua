@@ -41,7 +41,7 @@ for _, c in ipairs(CATEGORIES) do
   if not (c.badge or c.grayout or c.modifier) then NUM_ICON_CATEGORIES = NUM_ICON_CATEGORIES + 1 end
 end
 
-local DEFAULTS = { size = 13, maxIcons = 3, tooltip = true, sellJunk = false, disabled = {}, minimap = {}, pins = {} }
+local DEFAULTS = { size = 13, maxIcons = 3, tooltip = true, sellJunk = false, openReagent = true, disabled = {}, minimap = {}, pins = {} }
 
 -- Pins: your own tags, set with Alt+right-click, saved per item (account-wide).
 -- db.pins[itemID] = { kind = "keep" | "alt" | "sell" | "custom", label = "text" (custom only) }
@@ -775,6 +775,42 @@ local function InvalidateQuests()
 end
 
 --------------------------------------------------------------------------------
+-- Reagent bag follows the backpack
+--------------------------------------------------------------------------------
+
+-- Opening the backpack (B, the bag button, a vendor or the bank) also opens the reagent bag,
+-- and closing it closes the reagent bag. Only acts when the backpack opens or closes, so
+-- closing the reagent bag by hand keeps it closed until the backpack is opened again.
+local REAGENT_BAG = Enum and Enum.BagIndex and Enum.BagIndex.ReagentBag
+local backpackWasOpen = false
+local reagentSyncPending = false
+
+local function BackpackOpen()
+  if ContainerFrameCombinedBags and ContainerFrameCombinedBags:IsShown() then return true end
+  return IsBagOpen and IsBagOpen(0) and true or false
+end
+
+local function SyncReagentBag()
+  reagentSyncPending = false
+  local open = BackpackOpen()
+  if open == backpackWasOpen then return end
+  backpackWasOpen = open
+  if not (db.openReagent and REAGENT_BAG and IsBagOpen and OpenBag and CloseBag) then return end
+  if (C_Container.GetContainerNumSlots(REAGENT_BAG) or 0) == 0 then return end -- no reagent bag equipped
+  if open and not IsBagOpen(REAGENT_BAG) then
+    OpenBag(REAGENT_BAG)
+  elseif not open and IsBagOpen(REAGENT_BAG) then
+    CloseBag(REAGENT_BAG)
+  end
+end
+
+local function RequestReagentSync()
+  if reagentSyncPending then return end
+  reagentSyncPending = true
+  C_Timer.After(0, SyncReagentBag) -- next frame: let the bag frames settle first
+end
+
+--------------------------------------------------------------------------------
 -- Hooks
 --------------------------------------------------------------------------------
 
@@ -803,6 +839,14 @@ local function InstallHooks()
   end
   for i = 1, (NUM_CONTAINER_FRAMES or 13) do HookFrame(_G["ContainerFrame" .. i]) end
   HookFrame(ContainerFrameCombinedBags)
+  -- Reagent bag follows the backpack
+  local function HookSync(frame)
+    if not frame then return end
+    frame:HookScript("OnShow", RequestReagentSync)
+    frame:HookScript("OnHide", RequestReagentSync)
+  end
+  for i = 1, (NUM_CONTAINER_FRAMES or 13) do HookSync(_G["ContainerFrame" .. i]) end
+  HookSync(ContainerFrameCombinedBags)
   if BankFrame then BankFrame:HookScript("OnShow", RequestRefresh) end
   if BankPanel then HookFrame(BankPanel) end
 end
@@ -861,6 +905,8 @@ local function PrintHelp()
   Print("Alt+right-click an item to pin it (Keep, For alt, Sell, or your own label). /bagtags pins lists them, /bagtags unpin all clears them.")
   Print(("/bagtags sell sells your junk at an open vendor, /bagtags autosell (now %s) does it on every visit.")
     :format(db.sellJunk and "on" or "off"))
+  Print(("/bagtags reagent (now %s): open the reagent bag along with your backpack.")
+    :format(db.openReagent and "on" or "off"))
   Print(QDB() and "QuestieDB detected: quest tags active." or "|cffff8040QuestieDB not loaded|r: only basic quest tags.")
 end
 
@@ -1071,26 +1117,33 @@ local function CreateOptionsPanel()
   tooltipCheck.icon:SetTexture("Interface\\Icons\\INV_Misc_Note_01")
   tooltipCheck.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 
-  local minimapCheck = CreateCheckRow(panel, COLUMN_RIGHT, rightY - 198, "Minimap button",
+  local minimapCheck = CreateCheckRow(panel, COLUMN_RIGHT, rightY - 194, "Minimap button",
     "Left-click: options. Right-click: pause tags", function(self)
       BagTags.SetMinimapShown(self:GetChecked() and true or false)
     end)
   minimapCheck.icon:SetTexture("Interface\\Icons\\INV_Misc_Bag_08")
   minimapCheck.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 
-  local pauseCheck = CreateCheckRow(panel, COLUMN_RIGHT, rightY - 236, "Pause all tags",
+  local pauseCheck = CreateCheckRow(panel, COLUMN_RIGHT, rightY - 228, "Pause all tags",
     "Hide every icon and tooltip line for now", function(self)
       db.paused = self:GetChecked() and true or nil
       RequestRefresh()
     end)
   pauseCheck.icon:SetTexture("Interface\\TimeManager\\PauseButton")
 
-  local sellCheck = CreateCheckRow(panel, COLUMN_RIGHT, rightY - 274, "Sell junk at vendors",
+  local sellCheck = CreateCheckRow(panel, COLUMN_RIGHT, rightY - 262, "Sell junk at vendors",
     "Grey and \"Sell\"-pinned items, when you open a vendor", function(self)
       db.sellJunk = self:GetChecked() and true or false
     end)
   sellCheck.icon:SetTexture("Interface\\Icons\\INV_Misc_Coin_02")
   sellCheck.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+
+  local reagentCheck = CreateCheckRow(panel, COLUMN_RIGHT, rightY - 296, "Open reagent bag with backpack",
+    "Opening or closing your bags does the reagent bag too", function(self)
+      db.openReagent = self:GetChecked() and true or false
+    end)
+  reagentCheck.icon:SetTexture("Interface\\Icons\\INV_Misc_Bag_HerbPouch")
+  reagentCheck.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 
   -- Preview -------------------------------------------------------------------
   CreateSectionHeader(panel, "Preview", COLUMN_LEFT, leftY - 10)
@@ -1144,13 +1197,14 @@ local function CreateOptionsPanel()
     minimapCheck:SetChecked(not db.minimap.hide)
     pauseCheck:SetChecked(db.paused and true or false)
     sellCheck:SetChecked(db.sellJunk and true or false)
+    reagentCheck:SetChecked(db.openReagent and true or false)
     panel.RefreshPreview()
   end
 
   reset:SetScript("OnClick", function()
     wipe(db.disabled)
     db.size, db.maxIcons, db.tooltip = DEFAULTS.size, DEFAULTS.maxIcons, DEFAULTS.tooltip
-    db.sellJunk = DEFAULTS.sellJunk
+    db.sellJunk, db.openReagent = DEFAULTS.sellJunk, DEFAULTS.openReagent
     RefreshPanel()
     RequestRefresh()
   end)
@@ -1685,6 +1739,10 @@ SlashCmdList.BAGTAGS = function(msg)
   elseif cmd == "autosell" then
     db.sellJunk = not db.sellJunk
     Print(db.sellJunk and "junk is sold automatically at vendors" or "automatic junk selling off")
+    return
+  elseif cmd == "reagent" then
+    db.openReagent = not db.openReagent
+    Print(db.openReagent and "the reagent bag opens with your backpack" or "the reagent bag opens on its own")
     return
   elseif cmd == "" or cmd == "options" or cmd == "config" then
     return BagTags.OpenOptions()

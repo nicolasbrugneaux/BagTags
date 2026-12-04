@@ -45,6 +45,7 @@ From source: clone this repository into `Interface/AddOns/BagTags`, then add the
 - `/bagtags why <item>`: explains why an item in your bags has (or doesn't have) a tag.
 - Pins: **Alt+right-click** an item in your bags or bank to pin it: Keep, For alt, Sell, or your own label. The pin shows in the slot's top-right corner and in the tooltip, and is saved for that item on your whole account. `/bagtags pins` lists them, `/bagtags unpin all` clears them.
 - Junk selling (off by default): turn on "Sell junk at vendors" in the options, or `/bagtags autosell`, to sell grey items whenever you open a vendor. `/bagtags sell` does it once. Items pinned "Sell" are sold too; grey items with any other pin are kept. Items a quest needs, or in an equipment set, are never sold.
+- Reagent bag (on by default): opening your backpack (B, the bag button, a vendor or the bank) also opens the reagent bag, and closing it closes the reagent bag. Turn it off in the options or with `/bagtags reagent`.
 - `/bagtags toggle <tag>`, `/bagtags size <8-24>`, `/bagtags max <n>`, `/bagtags minimap`, `/bagtags pause`, `/bagtags help`.
 
 ## Development
